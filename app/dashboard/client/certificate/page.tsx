@@ -4,6 +4,7 @@ import { useState, useCallback } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
+import { getSiteOrigin } from '@/lib/siteUrl';
 import {
   Award,
   Download,
@@ -33,6 +34,7 @@ import {
 } from '@/lib/qrGenerator';
 import { downloadCertificatePDF } from '@/lib/pdfGenerator';
 import { useTranslation } from '@/lib/useTranslation';
+import { useDashboardLocale } from '@/lib/useDashboardLocale';
 
 interface UserCertification {
   id: string;
@@ -54,13 +56,14 @@ interface HistoryItem {
 }
 
 export default function ClientCertificatePage() {
-  const { t, getLink } = useTranslation('es');
+  const { locale } = useDashboardLocale();
+  const { t, getLink } = useTranslation(locale);
   const [cert, setCert] = useState<UserCertification | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
 
-  const tDash = (key: string) => (t as any).dashboardCertificate?.[key] ?? key;
+  const tDash = (key: string) => (t as unknown as { dashboardCertificate?: Record<string, string> }).dashboardCertificate?.[key] ?? key;
 
   const handleTogglePrivacy = useCallback(() => {
     if (!cert) return;
@@ -80,7 +83,7 @@ export default function ClientCertificatePage() {
 
   const handleCopyLink = useCallback(() => {
     if (!cert) return;
-    const url = `${typeof window !== 'undefined' ? window.location.origin : ''}/certificate/${cert.qrCode}`;
+    const url = `${getSiteOrigin()}/certificate/${cert.qrCode}`;
     navigator.clipboard.writeText(url);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
@@ -95,7 +98,7 @@ export default function ClientCertificatePage() {
       certificateNumber: cert.certificateNumber,
       obtainedDate: cert.obtainedDate,
       expiryDate: cert.expiryDate,
-      verificationUrl: `${typeof window !== 'undefined' ? window.location.origin : ''}/certificate/${cert.qrCode}`,
+      verificationUrl: `${getSiteOrigin()}/certificate/${cert.qrCode}`,
     });
   }, [cert]);
 
@@ -123,7 +126,7 @@ export default function ClientCertificatePage() {
   }, []);
 
   const currentStatus = cert ? getCertificateStatus(cert.expiryDate) : 'active';
-  const statusInfo = cert ? getStatusInfo(currentStatus, 'es') : getStatusInfo('active', 'es');
+  const statusInfo = cert ? getStatusInfo(currentStatus, locale) : getStatusInfo('active', locale);
   const colors = cert ? getCertificationColors(cert.certificationType) : getCertificationColors('IDM');
 
   if (!cert) {
@@ -199,7 +202,7 @@ export default function ClientCertificatePage() {
                   <Award className="w-5 h-5" style={{ color: colors.primary }} />
                 </div>
                 <div>
-                  <h3 className="font-bold text-pmi-dark text-sm">{getCertificationName(cert.certificationType, 'es')}</h3>
+                  <h3 className="font-bold text-pmi-dark text-sm">{getCertificationName(cert.certificationType, locale)}</h3>
                   <p className="text-xs text-gray-400 font-mono">{cert.certificateNumber}</p>
                 </div>
               </div>
@@ -359,7 +362,7 @@ export default function ClientCertificatePage() {
 
             <div id="cert-qr-code" className="p-4 rounded-xl border border-gray-100 bg-white mb-4">
               <QRCodeSVG
-                value={`${typeof window !== 'undefined' ? window.location.origin : ''}/certificate/${cert.qrCode}`}
+                value={`${getSiteOrigin()}/certificate/${cert.qrCode}`}
                 size={180}
                 level="H"
                 includeMargin={true}

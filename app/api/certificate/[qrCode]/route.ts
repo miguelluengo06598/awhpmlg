@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabaseServer'
-import { validateQRCode } from '@/lib/qrGenerator'
+import { validateQRCode, getCertificateStatus } from '@/lib/qrGenerator'
 import { rateLimit, getClientIp } from '@/lib/rateLimit'
+
+// Datos personales: nunca cachear en CDN/navegador compartido ni indexar.
+const PRIVATE_HEADERS = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }
 
 const CERT_NAMES: Record<string, string> = {
   IDM: 'Information Delivery Manager',
@@ -15,56 +18,56 @@ export async function GET(
 ) {
   const ip = getClientIp(req)
   if (!(await rateLimit(`cert-verify:${ip}`, 60, 60_000))) {
-    return NextResponse.json({ error: 'Too many requests.' }, { status: 429 })
+    return NextResponse.json({ error: 'Too many requests.' }, { status: 429, headers: PRIVATE_HEADERS })
   }
 
   try {
     const { qrCode } = await params
     const normalized = qrCode.trim().toUpperCase()
 
-    if (!normalized || !validateQRCode(normalized)) {
-      return NextResponse.json({ error: 'Código de certificado inválido. Ejemplo: IDM-2026-1445' }, { status: 400 })
+    // Mismo error para formato inválido e inexistente: no revela qué códigos existen.
+    const notFound = async () => {
+      // Los fallos consumen un cupo más estricto contra enumeración de códigos.
+      if (!(await rateLimit(`cert-miss:${ip}`, 20, 60_000))) {
+        return NextResponse.json({ error: 'Too many requests.' }, { status: 429, headers: PRIVATE_HEADERS })
+      }
+      return NextResponse.json({ error: 'Certificate not found.' }, { status: 404, headers: PRIVATE_HEADERS })
     }
 
-    // Verificación pública: consulta server-side con service_role (la tabla tiene
-    // RLS activada). Se devuelven solo campos no sensibles (sin organization ni
-    // exam_score, que son PII).
+    if (!normalized || normalized.length > 40 || !validateQRCode(normalized)) return notFound()
+
+    // Verificación pública: consulta server-side con service_role (RLS activa).
+    // Solo campos mínimos: sin email, organización ni puntuación (PII).
     const svc = createServiceClient()
     const { data: cert, error } = await svc
       .from('certificates')
-      .select(
-        'id, certification_type, certification_code, full_name, issue_date, expiry_date, status'
-      )
+      .select('certification_type, certification_code, full_name, issue_date, expiry_date, status')
       .eq('certification_code', normalized)
       .single()
 
-    if (error || !cert) {
-      return NextResponse.json({ error: 'Certificado no encontrado.' }, { status: 404 })
-    }
+    if (error || !cert) return notFound()
 
-    const today = new Date().toISOString().split('T')[0]
-    const certStatus =
-      cert.status === 'revoked'
-        ? 'revoked'
-        : cert.expiry_date && cert.expiry_date < today
-        ? 'expired'
-        : cert.status ?? 'active'
+    const certStatus = getCertificateStatus(cert.expiry_date, cert.status)
+    const isActive = certStatus === 'active' || certStatus === 'due'
 
-    return NextResponse.json({
-      valid: certStatus === 'active',
-      certificate: {
-        fullName: cert.full_name,
-        certificationCode: cert.certification_code,
-        certificationType: cert.certification_type,
-        certificationName: CERT_NAMES[cert.certification_type] ?? cert.certification_type,
-        issueDate: cert.issue_date,
-        expiryDate: cert.expiry_date ?? null,
-        status: certStatus,
-        isActive: certStatus === 'active',
+    return NextResponse.json(
+      {
+        valid: isActive,
+        certificate: {
+          fullName: cert.full_name,
+          certificationCode: cert.certification_code,
+          certificationType: cert.certification_type,
+          certificationName: CERT_NAMES[cert.certification_type] ?? cert.certification_type,
+          issueDate: cert.issue_date,
+          expiryDate: cert.expiry_date ?? null,
+          status: certStatus,
+          isActive,
+        },
       },
-    })
+      { headers: PRIVATE_HEADERS },
+    )
   } catch (error) {
     console.error('[/api/certificate] Error:', error)
-    return NextResponse.json({ error: 'Error verificando certificado.' }, { status: 500 })
+    return NextResponse.json({ error: 'Error verificando certificado.' }, { status: 500, headers: PRIVATE_HEADERS })
   }
 }

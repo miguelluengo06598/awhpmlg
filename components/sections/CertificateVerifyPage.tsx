@@ -28,8 +28,9 @@ import {
   getCertificationColors,
   getCertificationName,
   getStatusInfo,
-  getCertificateStatus,
+  type CertificateStatus,
 } from '@/lib/qrGenerator';
+import { getSiteOrigin } from '@/lib/siteUrl';
 import { downloadCertificatePDF } from '@/lib/pdfGenerator';
 import { useTranslation } from '@/lib/useTranslation';
 
@@ -39,7 +40,7 @@ interface CertificateData {
   professionalName: string;
   obtainedDate: string;
   expiryDate: string;
-  status: 'active' | 'due' | 'expired';
+  status: CertificateStatus;
   certificateNumber: string;
   isPublic: boolean;
   country?: string;
@@ -69,7 +70,7 @@ export default function CertificateVerifyPage({ qrCode, locale }: Props) {
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
 
-  const tVerify = (key: string) => (t as any).certificateVerify?.[key] ?? key;
+  const tVerify = (key: string) => (t as unknown as { certificateVerify?: Record<string, string> }).certificateVerify?.[key] ?? key;
 
   useEffect(() => {
     const normalized = qrCode.trim().toUpperCase();
@@ -78,7 +79,7 @@ export default function CertificateVerifyPage({ qrCode, locale }: Props) {
     fetch(`/api/certificate/${encodeURIComponent(normalized)}`, { signal: controller.signal })
       .then((res) => res.json())
       .then((json) => {
-        if (json.valid && json.certificate) {
+        if (json.certificate) {
           const c = json.certificate;
           setCertificate({
             qrCode: normalized,
@@ -86,7 +87,7 @@ export default function CertificateVerifyPage({ qrCode, locale }: Props) {
             professionalName: c.fullName,
             obtainedDate: c.issueDate,
             expiryDate: c.expiryDate ?? '',
-            status: getCertificateStatus(c.expiryDate ?? new Date().toISOString()),
+            status: (c.status as CertificateStatus) ?? 'active',
             certificateNumber: c.certificationCode,
             isPublic: true,
             company: c.organization ?? undefined,
@@ -102,7 +103,7 @@ export default function CertificateVerifyPage({ qrCode, locale }: Props) {
   }, [qrCode]);
 
   const handleShare = useCallback(() => {
-    const url = `${typeof window !== 'undefined' ? window.location.origin : ''}/certificate/${qrCode}`;
+    const url = `${getSiteOrigin()}/certificate/${qrCode}`;
     navigator.clipboard.writeText(url).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -118,7 +119,7 @@ export default function CertificateVerifyPage({ qrCode, locale }: Props) {
       certificateNumber: certificate.certificateNumber,
       obtainedDate: certificate.obtainedDate,
       expiryDate: certificate.expiryDate,
-      verificationUrl: `${typeof window !== 'undefined' ? window.location.origin : ''}/certificate/${qrCode}`,
+      verificationUrl: `${getSiteOrigin()}/certificate/${qrCode}`,
     });
   }, [certificate, qrCode]);
 
@@ -185,7 +186,7 @@ export default function CertificateVerifyPage({ qrCode, locale }: Props) {
               {/* Certificate Card */}
               <div className="bg-white rounded-2xl shadow-[0_4px_24px_rgba(0,0,0,0.06)] border border-[#eee] overflow-hidden">
                 {/* Card Header */}
-                <div className="relative px-6 sm:px-10 py-8" style={{ backgroundColor: colors.primary }}>
+                <div className="relative px-6 sm:px-10 py-8" style={{ backgroundColor: certificate.status === 'expired' || certificate.status === 'revoked' ? '#4B5563' : colors.primary }}>
                   <div className="absolute top-0 right-0 w-40 h-40 opacity-10">
                     <svg viewBox="0 0 100 100" className="w-full h-full">
                       <circle cx="80" cy="20" r="60" fill="white" />
@@ -193,10 +194,10 @@ export default function CertificateVerifyPage({ qrCode, locale }: Props) {
                   </div>
                   <div className="relative flex items-center gap-3">
                     <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center">
-                      <CheckCircle2 className="w-6 h-6 text-white" />
+                      {certificate.status === 'expired' || certificate.status === 'revoked' ? <AlertTriangle className="w-6 h-6 text-white" /> : <CheckCircle2 className="w-6 h-6 text-white" />}
                     </div>
                     <div>
-                      <div className="text-white/80 text-xs font-medium uppercase tracking-wider">{tVerify('valid_badge')}</div>
+                      <div className="text-white/80 text-xs font-medium uppercase tracking-wider">{certificate.status === 'expired' || certificate.status === 'revoked' ? statusInfo.label : tVerify('valid_badge')}</div>
                       <div className="text-white font-bold text-lg">{getCertificationName(certificate.certificationType, locale)}</div>
                     </div>
                   </div>
@@ -286,7 +287,7 @@ export default function CertificateVerifyPage({ qrCode, locale }: Props) {
                       <div className="flex flex-col items-center p-6 rounded-xl border border-[#eee] bg-white">
                         <div className="mb-4">
                           <QRCodeSVG
-                            value={`${typeof window !== 'undefined' ? window.location.origin : ''}/certificate/${certificate.qrCode}`}
+                            value={`${getSiteOrigin()}/certificate/${certificate.qrCode}`}
                             size={160}
                             level="H"
                             includeMargin={true}

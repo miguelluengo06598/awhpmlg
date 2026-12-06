@@ -10,7 +10,7 @@ import {
   ScanLine, Camera, CameraOff, Hash, ExternalLink, Plus,
 } from 'lucide-react';
 import { useTranslation } from '@/lib/useTranslation';
-import { validateQRCode } from '@/lib/qrGenerator';
+import { validateQRCode, extractCertCode } from '@/lib/qrGenerator';
 import { reveal, BLUEPRINT, CountUp, RevealWords, Magnetic, Marquee, Eyebrow } from '@/components/ui/motion-kit';
 
 interface Props {
@@ -180,8 +180,10 @@ export default function RegistryPage({ locale }: Props) {
   const hasFilters = query || certFilter !== 'all' || countryFilter !== 'all' || statusFilter !== 'all';
 
   const handleVerifyQR = useCallback(() => {
-    const code = qrInput.trim().toUpperCase();
-    if (!code) {
+    const raw = qrInput.trim();
+    // Acepta el código suelto o una URL de verificación pegada.
+    const code = extractCertCode(raw) ?? raw.toUpperCase();
+    if (!raw) {
       setQrError(tReg('qr_err_empty'));
       return;
     }

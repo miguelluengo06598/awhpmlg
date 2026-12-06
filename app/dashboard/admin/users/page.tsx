@@ -8,6 +8,14 @@ import {
 } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import { useAuth } from '@/hooks/useAuth'
+import { useDashCopy } from '@/lib/useDashCopy'
+
+const COPY = {
+  es: { roles: { '': 'Todos los roles', admin: 'Admin', staff: 'Staff', client: 'Client' } as Record<string, string>, unknown: 'Error desconocido', title: 'Usuarios', loading: 'Cargando...', count: (f: number, t: number) => `${f} de ${t} usuarios`, refresh: 'Actualizar', error: 'Error:', search: 'Nombre, email o empresa...', none: 'No hay usuarios registrados', noResults: 'Sin resultados para los filtros aplicados', clear: 'Limpiar filtros', cols: ['Usuario', 'Empresa', 'País', 'Rol', 'Registro', 'Estado', 'Acciones'], active: 'Activo', inactive: 'Inactivo', deactivate: 'Desactivar', activate: 'Activar' },
+  en: { roles: { '': 'All roles', admin: 'Admin', staff: 'Staff', client: 'Client' } as Record<string, string>, unknown: 'Unknown error', title: 'Users', loading: 'Loading...', count: (f: number, t: number) => `${f} of ${t} users`, refresh: 'Refresh', error: 'Error:', search: 'Name, email or company...', none: 'No users registered', noResults: 'No results for the applied filters', clear: 'Clear filters', cols: ['User', 'Company', 'Country', 'Role', 'Joined', 'Status', 'Actions'], active: 'Active', inactive: 'Inactive', deactivate: 'Deactivate', activate: 'Activate' },
+  pt: { roles: { '': 'Todos os papéis', admin: 'Admin', staff: 'Staff', client: 'Client' } as Record<string, string>, unknown: 'Erro desconhecido', title: 'Usuários', loading: 'Carregando...', count: (f: number, t: number) => `${f} de ${t} usuários`, refresh: 'Atualizar', error: 'Erro:', search: 'Nome, email ou empresa...', none: 'Nenhum usuário registrado', noResults: 'Sem resultados para os filtros aplicados', clear: 'Limpar filtros', cols: ['Usuário', 'Empresa', 'País', 'Papel', 'Cadastro', 'Status', 'Ações'], active: 'Ativo', inactive: 'Inativo', deactivate: 'Desativar', activate: 'Ativar' },
+}
+
 
 interface UserRow {
   id: string
@@ -28,15 +36,11 @@ const ROLE_COLORS: Record<string, string> = {
   client: 'bg-gray-100 text-gray-700 border-gray-200',
 }
 
-const ROLE_OPTIONS = [
-  { value: '', label: 'Todos los roles' },
-  { value: 'admin',  label: 'Admin' },
-  { value: 'staff',  label: 'Staff' },
-  { value: 'client', label: 'Client' },
-]
+const ROLE_VALUES = ['', 'admin', 'staff', 'client']
 
 export default function AdminUsersPage() {
   const router = useRouter()
+  const { c, dateLocale } = useDashCopy(COPY)
   const { user, loading: authLoading } = useAuth()
 
   const [allUsers, setAllUsers] = useState<UserRow[]>([])
@@ -69,11 +73,11 @@ export default function AdminUsersPage() {
       if (dbError) throw new Error(dbError.message)
       setAllUsers((data as UserRow[]) || [])
     } catch (err: any) {
-      setError(err.message || 'Error desconocido')
+      setError(err.message || c.unknown)
     } finally {
       setLoading(false)
     }
-  }, [user])
+  }, [user, c.unknown])
 
   useEffect(() => {
     if (!authLoading && user?.role === 'admin') fetchUsers()
@@ -108,7 +112,7 @@ export default function AdminUsersPage() {
   if (!user || user.role !== 'admin') return null
 
   const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    new Date(iso).toLocaleDateString(dateLocale, { day: '2-digit', month: '2-digit', year: 'numeric' })
 
   const initials = (u: UserRow) =>
     `${u.first_name?.[0] ?? ''}${u.last_name?.[0] ?? ''}`.toUpperCase() || u.email[0].toUpperCase()
@@ -117,20 +121,20 @@ export default function AdminUsersPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-pmi-dark">Usuarios</h1>
+          <h1 className="text-2xl font-bold text-pmi-dark">{c.title}</h1>
           <p className="text-sm text-gray-500 mt-1">
-            {loading ? 'Cargando...' : `${filtered.length} de ${allUsers.length} usuarios`}
+            {loading ? c.loading : c.count(filtered.length, allUsers.length)}
           </p>
         </div>
         <button onClick={fetchUsers} disabled={loading} className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-50 self-start">
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Actualizar
+          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> {c.refresh}
         </button>
       </div>
 
       {error && (
         <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 border border-red-100 text-sm text-red-800">
           <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-          <div><strong>Error:</strong> {error}</div>
+          <div><strong>{c.error}</strong> {error}</div>
         </div>
       )}
 
@@ -140,7 +144,7 @@ export default function AdminUsersPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
           <input
             type="text" value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder="Nombre, email o empresa..."
+            placeholder={c.search}
             className="w-full pl-9 pr-9 py-2.5 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-pmi-blue/20 focus:border-pmi-blue"
           />
           {search && (
@@ -153,7 +157,7 @@ export default function AdminUsersPage() {
           value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}
           className="px-4 py-2.5 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-pmi-blue/20 focus:border-pmi-blue bg-white text-gray-700"
         >
-          {ROLE_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+          {ROLE_VALUES.map((value) => <option key={value} value={value}>{c.roles[value]}</option>)}
         </select>
       </div>
 
@@ -164,21 +168,21 @@ export default function AdminUsersPage() {
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <Users className="w-12 h-12 text-gray-200 mb-3" />
-            <p className="text-gray-500 font-medium">{allUsers.length === 0 ? 'No hay usuarios registrados' : 'Sin resultados para los filtros aplicados'}</p>
-            {(search || roleFilter) && <button onClick={() => { setSearch(''); setRoleFilter('') }} className="mt-3 text-sm text-pmi-blue hover:underline">Limpiar filtros</button>}
+            <p className="text-gray-500 font-medium">{allUsers.length === 0 ? c.none : c.noResults}</p>
+            {(search || roleFilter) && <button onClick={() => { setSearch(''); setRoleFilter('') }} className="mt-3 text-sm text-pmi-blue hover:underline">{c.clear}</button>}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-gray-50/80 border-b border-gray-100">
-                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">Usuario</th>
-                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5 hidden md:table-cell">Empresa</th>
-                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5 hidden lg:table-cell">País</th>
-                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">Rol</th>
-                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5 hidden sm:table-cell">Registro</th>
-                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">Estado</th>
-                  <th className="text-right font-semibold text-gray-600 px-5 py-3.5">Acciones</th>
+                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">{c.cols[0]}</th>
+                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5 hidden md:table-cell">{c.cols[1]}</th>
+                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5 hidden lg:table-cell">{c.cols[2]}</th>
+                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">{c.cols[3]}</th>
+                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5 hidden sm:table-cell">{c.cols[4]}</th>
+                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">{c.cols[5]}</th>
+                  <th className="text-right font-semibold text-gray-600 px-5 py-3.5">{c.cols[6]}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
@@ -207,7 +211,7 @@ export default function AdminUsersPage() {
                     <td className="px-5 py-4 text-gray-500 hidden sm:table-cell">{formatDate(u.created_at)}</td>
                     <td className="px-5 py-4">
                       <span className={`text-xs font-medium ${u.is_active ? 'text-green-600' : 'text-gray-400'}`}>
-                        {u.is_active ? 'Activo' : 'Inactivo'}
+                        {u.is_active ? c.active : c.inactive}
                       </span>
                     </td>
                     <td className="px-5 py-4 text-right">
@@ -217,7 +221,7 @@ export default function AdminUsersPage() {
                         <button
                           onClick={() => toggleActive(u.id, u.is_active)}
                           disabled={u.id === user.id}
-                          title={u.is_active ? 'Desactivar' : 'Activar'}
+                          title={u.is_active ? c.deactivate : c.activate}
                           className={`p-2 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${u.is_active ? 'text-red-600 hover:bg-red-50' : 'text-green-600 hover:bg-green-50'}`}
                         >
                           {u.is_active ? <Ban className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}

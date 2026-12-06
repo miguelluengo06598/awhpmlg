@@ -2,9 +2,8 @@
  * QR Code Generator Utilities for AECOMI Certificate Verification
  */
 
-import { randomAlphanumeric } from './secureRandom';
-
 export type CertificationType = 'IDM' | 'BDM' | 'BCM';
+export type CertificateStatus = 'active' | 'due' | 'expired' | 'revoked';
 
 export interface CertificateData {
   qrCode: string;
@@ -12,21 +11,18 @@ export interface CertificateData {
   professionalName: string;
   obtainedDate: string;
   expiryDate: string;
-  status: 'active' | 'due' | 'expired';
+  status: CertificateStatus;
   certificateNumber: string;
   isPublic: boolean;
 }
 
 /**
- * Generate a unique QR code string
- * Format: {TYPE}-{YEAR}-{RANDOM(12)}
- * Example: IDM-2024-ABC123XYZ789
+ * Extract a certificate code from free text or a pasted verification URL.
+ * Returns the normalized code, or null if none is found.
  */
-export function generateQRCode(certificationType: CertificationType): string {
-  const year = new Date().getFullYear();
-  // CSPRNG (Web Crypto) en lugar de Math.random(): código impredecible.
-  const randomPart = randomAlphanumeric(12);
-  return `${certificationType}-${year}-${randomPart}`;
+export function extractCertCode(input: string): string | null {
+  const match = input.trim().toUpperCase().match(/\b(IDM|BDM|BCM)-\d{4}-[A-Z0-9]+\b/);
+  return match ? match[0] : null;
 }
 
 /**
@@ -119,12 +115,19 @@ export function validateQRCode(qrCode: string): boolean {
 }
 
 /**
- * Determine certificate status based on expiry date
+ * Determine certificate status based on expiry date.
+ * A certificate without expiry date never expires.
  */
-export function getCertificateStatus(expiryDate: string): 'active' | 'due' | 'expired' {
-  const now = new Date();
+export function getCertificateStatus(
+  expiryDate: string | null | undefined,
+  dbStatus?: string | null,
+): CertificateStatus {
+  if (dbStatus === 'revoked') return 'revoked';
+  if (dbStatus === 'expired') return 'expired';
+  if (!expiryDate) return 'active';
   const expiry = new Date(expiryDate);
-  const daysUntilExpiry = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  if (Number.isNaN(expiry.getTime())) return 'active';
+  const daysUntilExpiry = Math.ceil((expiry.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
 
   if (daysUntilExpiry < 0) return 'expired';
   if (daysUntilExpiry <= 90) return 'due'; // Due within 90 days
@@ -134,22 +137,26 @@ export function getCertificateStatus(expiryDate: string): 'active' | 'due' | 'ex
 /**
  * Get status label and color
  */
-export function getStatusInfo(status: 'active' | 'due' | 'expired', locale: 'es' | 'en' | 'pt' = 'es') {
+export function getStatusInfo(status: CertificateStatus, locale: 'es' | 'en' | 'pt' = 'es') {
+  const revoked = { color: 'bg-gray-100 text-gray-700 border-gray-300', dot: 'bg-gray-500' };
   const labels = {
     es: {
       active: { label: 'Activa', color: 'bg-green-50 text-green-700 border-green-200', dot: 'bg-green-500' },
       due: { label: 'Por Renovar', color: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-500' },
       expired: { label: 'Vencida', color: 'bg-red-50 text-red-700 border-red-200', dot: 'bg-red-500' },
+      revoked: { label: 'Revocada', ...revoked },
     },
     en: {
       active: { label: 'Active', color: 'bg-green-50 text-green-700 border-green-200', dot: 'bg-green-500' },
       due: { label: 'Due for Renewal', color: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-500' },
       expired: { label: 'Expired', color: 'bg-red-50 text-red-700 border-red-200', dot: 'bg-red-500' },
+      revoked: { label: 'Revoked', ...revoked },
     },
     pt: {
       active: { label: 'Ativa', color: 'bg-green-50 text-green-700 border-green-200', dot: 'bg-green-500' },
       due: { label: 'A Renovar', color: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-500' },
       expired: { label: 'Expirada', color: 'bg-red-50 text-red-700 border-red-200', dot: 'bg-red-500' },
+      revoked: { label: 'Revogada', ...revoked },
     },
   };
   return labels[locale][status];

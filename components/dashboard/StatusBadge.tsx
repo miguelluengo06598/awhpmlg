@@ -1,5 +1,7 @@
 'use client'
 
+import { useDashboardLocale } from '@/lib/useDashboardLocale'
+
 const STATUS_STYLES: Record<string, string> = {
   // Solicitudes de certificación
   Pending: 'bg-gray-100 text-gray-700 border-gray-200',
@@ -31,19 +33,49 @@ const STATUS_STYLES: Record<string, string> = {
   responded: 'bg-green-100 text-green-800 border-green-200',
 }
 
+// Etiquetas visibles por idioma. La clave sigue siendo el valor que llega de la
+// base de datos / páginas (estilos intactos); si no hay traducción se muestra tal cual.
+const LABELS: Record<string, { en: string; pt: string; es?: string }> = {
+  Pending: { es: 'Pendiente', en: 'Pending', pt: 'Pendente' },
+  'In Review': { es: 'En revisión', en: 'In review', pt: 'Em análise' },
+  Approved: { es: 'Aprobada', en: 'Approved', pt: 'Aprovada' },
+  Rejected: { es: 'Rechazada', en: 'Rejected', pt: 'Rejeitada' },
+  'Exam Scheduled': { es: 'Examen programado', en: 'Exam scheduled', pt: 'Exame agendado' },
+  'Exam Passed': { es: 'Examen aprobado', en: 'Exam passed', pt: 'Exame aprovado' },
+  Certified: { es: 'Certificado', en: 'Certified', pt: 'Certificado' },
+  Activa: { en: 'Active', pt: 'Ativa' },
+  'Por Renovar': { en: 'Due for renewal', pt: 'A renovar' },
+  Vencida: { en: 'Expired', pt: 'Expirada' },
+  Pagado: { en: 'Paid', pt: 'Pago' },
+  Pendiente: { en: 'Pending', pt: 'Pendente' },
+  Fallido: { en: 'Failed', pt: 'Falhou' },
+  Completado: { en: 'Completed', pt: 'Concluído' },
+  completed: { es: 'Completado', en: 'Completed', pt: 'Concluído' },
+  failed: { es: 'Fallido', en: 'Failed', pt: 'Falhou' },
+  Nuevo: { en: 'New', pt: 'Novo' },
+  Leído: { en: 'Read', pt: 'Lido' },
+  Respondido: { en: 'Replied', pt: 'Respondido' },
+  Confirmado: { en: 'Confirmed', pt: 'Confirmado' },
+  new: { es: 'Nuevo', en: 'New', pt: 'Novo' },
+  read: { es: 'Leído', en: 'Read', pt: 'Lido' },
+  responded: { es: 'Respondido', en: 'Replied', pt: 'Respondido' },
+}
+
 interface StatusBadgeProps {
   status: string
   className?: string
 }
 
 export default function StatusBadge({ status, className = '' }: StatusBadgeProps) {
+  const { locale } = useDashboardLocale()
   const style = STATUS_STYLES[status] || 'bg-gray-100 text-gray-800 border-gray-200'
+  const label = LABELS[status]?.[locale] ?? status
 
   return (
     <span
       className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${style} ${className}`}
     >
-      {status}
+      {label}
     </span>
   )
 }

@@ -1,5 +1,7 @@
 'use client'
 
+import { certificateUrl } from '@/lib/siteUrl'
+
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -8,6 +10,16 @@ import { colors, spacing, typography } from '@/lib/design-system'
 import { supabase } from '@/lib/supabaseClient'
 import { filterCertificates } from '@/lib/searchCertificates'
 import { CertificateRenewalSection } from './CertificateRenewalSection'
+import { useDashCopy } from '@/lib/useDashCopy'
+
+const COPY = {
+  es: { loading: 'Cargando tus certificaciones...', title: 'Mis Certificaciones', intro: 'Aquí puedes ver todas tus certificaciones activas, su estado de validez y opciones para renovarlas.', search: 'Buscar por código (IDM-2026-1445) o nombre…', renewedTitle: '¡Renovación completada!', renewedDesc: 'Tu certificado es válido 2 años más a partir de hoy.', canceledTitle: 'Renovación cancelada', canceledDesc: 'Puedes intentar nuevamente cuando lo desees.', noneTitle: 'No tienes certificaciones aún', noneDesc: 'Completa el proceso de certificación para obtener tu credencial oficial.', apply: 'Solicitar certificación', noResults: 'Sin resultados para', clear: 'Limpiar búsqueda', expired: '❌ Expirado', soon: '⚠️ Próximo', active: '✅ Activo', code: 'Código', issuedTo: 'Emitido a', issued: 'Emitido', expiredOn: 'Expiró el', validUntil: 'Válido hasta', daysLeft: 'días restantes', score: 'Puntuación', view: '📱 Ver Certificado', copied: 'Link copiado' },
+  en: { loading: 'Loading your certifications...', title: 'My Certifications', intro: 'Here you can see all your active certifications, their validity status and renewal options.', search: 'Search by code (IDM-2026-1445) or name…', renewedTitle: 'Renewal completed!', renewedDesc: 'Your certificate is valid for 2 more years from today.', canceledTitle: 'Renewal canceled', canceledDesc: 'You can try again whenever you like.', noneTitle: "You don't have any certifications yet", noneDesc: 'Complete the certification process to get your official credential.', apply: 'Apply for certification', noResults: 'No results for', clear: 'Clear search', expired: '❌ Expired', soon: '⚠️ Expiring soon', active: '✅ Active', code: 'Code', issuedTo: 'Issued to', issued: 'Issued', expiredOn: 'Expired on', validUntil: 'Valid until', daysLeft: 'days left', score: 'Score', view: '📱 View Certificate', copied: 'Link copied' },
+  pt: { loading: 'Carregando suas certificações...', title: 'Minhas Certificações', intro: 'Aqui você pode ver todas as suas certificações ativas, seu status de validade e opções de renovação.', search: 'Buscar por código (IDM-2026-1445) ou nome…', renewedTitle: 'Renovação concluída!', renewedDesc: 'Seu certificado é válido por mais 2 anos a partir de hoje.', canceledTitle: 'Renovação cancelada', canceledDesc: 'Você pode tentar novamente quando quiser.', noneTitle: 'Você ainda não tem certificações', noneDesc: 'Conclua o processo de certificação para obter sua credencial oficial.', apply: 'Solicitar certificação', noResults: 'Sem resultados para', clear: 'Limpar busca', expired: '❌ Expirado', soon: '⚠️ Em breve', active: '✅ Ativo', code: 'Código', issuedTo: 'Emitido para', issued: 'Emitido', expiredOn: 'Expirou em', validUntil: 'Válido até', daysLeft: 'dias restantes', score: 'Pontuação', view: '📱 Ver Certificado', copied: 'Link copiado' },
+}
+
+type Copy = (typeof COPY)['es']
+
 
 interface Certificate {
   id: string
@@ -35,6 +47,8 @@ const certColors: Record<string, string> = {
 }
 
 export function ClientCertificatesSection({ userId }: { userId: string }) {
+  const { c } = useDashCopy(COPY)
+  const { dateLocale } = useDashCopy(COPY)
   const [certs, setCerts] = useState<Certificate[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -65,7 +79,7 @@ export function ClientCertificatesSection({ userId }: { userId: string }) {
       <section style={{ padding: `${spacing['2xl']} ${spacing.lg}` }}>
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '300px' }}>
           <p style={{ fontFamily: typography.family.body, fontSize: '1rem', color: colors.neutral[500] }}>
-            Cargando tus certificaciones...
+            {c.loading}
           </p>
         </div>
       </section>
@@ -77,10 +91,10 @@ export function ClientCertificatesSection({ userId }: { userId: string }) {
       {/* Header */}
       <div style={{ marginBottom: spacing['2xl'] }}>
         <h1 style={{ fontFamily: typography.family.title, fontSize: '2.5rem', fontWeight: 700, color: colors.neutral[800], marginBottom: spacing.md, letterSpacing: '-0.5px' }}>
-          Mis Certificaciones
+          {c.title}
         </h1>
         <p style={{ fontFamily: typography.family.body, fontSize: '1.1rem', color: colors.neutral[600], maxWidth: '600px', lineHeight: '1.6', marginBottom: spacing.xl }}>
-          Aquí puedes ver todas tus certificaciones activas, su estado de validez y opciones para renovarlas.
+          {c.intro}
         </p>
 
         {/* Search */}
@@ -91,7 +105,7 @@ export function ClientCertificatesSection({ userId }: { userId: string }) {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por código (IDM-2026-1445) o nombre…"
+              placeholder={c.search}
               style={{
                 width: '100%',
                 paddingLeft: 36,
@@ -136,10 +150,10 @@ export function ClientCertificatesSection({ userId }: { userId: string }) {
           <span style={{ fontSize: '1.5rem' }}>✅</span>
           <div>
             <p style={{ fontFamily: typography.family.title, fontWeight: 600, color: colors.semantic.success, margin: `0 0 ${spacing.xs}` }}>
-              ¡Renovación completada!
+              {c.renewedTitle}
             </p>
             <p style={{ fontFamily: typography.family.body, fontSize: '0.9rem', color: colors.semantic.success, margin: 0 }}>
-              Tu certificado es válido 2 años más a partir de hoy.
+              {c.renewedDesc}
             </p>
           </div>
         </div>
@@ -159,10 +173,10 @@ export function ClientCertificatesSection({ userId }: { userId: string }) {
           <span style={{ fontSize: '1.5rem' }}>⚠️</span>
           <div>
             <p style={{ fontFamily: typography.family.title, fontWeight: 600, color: colors.semantic.warning, margin: `0 0 ${spacing.xs}` }}>
-              Renovación cancelada
+              {c.canceledTitle}
             </p>
             <p style={{ fontFamily: typography.family.body, fontSize: '0.9rem', color: colors.semantic.warning, margin: 0 }}>
-              Puedes intentar nuevamente cuando lo desees.
+              {c.canceledDesc}
             </p>
           </div>
         </div>
@@ -179,10 +193,10 @@ export function ClientCertificatesSection({ userId }: { userId: string }) {
         }}>
           <div style={{ fontSize: '3rem', marginBottom: spacing.lg }}>📚</div>
           <h2 style={{ fontFamily: typography.family.title, fontSize: '1.5rem', fontWeight: 600, color: colors.neutral[700], marginBottom: spacing.md }}>
-            No tienes certificaciones aún
+            {c.noneTitle}
           </h2>
           <p style={{ fontFamily: typography.family.body, color: colors.neutral[600], maxWidth: '400px', margin: `0 auto ${spacing.lg}` }}>
-            Completa el proceso de certificación para obtener tu credencial oficial.
+            {c.noneDesc}
           </p>
           <Link
             href="/dashboard/client/applications"
@@ -196,25 +210,25 @@ export function ClientCertificatesSection({ userId }: { userId: string }) {
               fontWeight: 600,
             }}
           >
-            Solicitar certificación
+            {c.apply}
           </Link>
         </div>
       ) : filteredCerts.length === 0 ? (
         <div style={{ textAlign: 'center', padding: `${spacing['2xl']} ${spacing.lg}`, backgroundColor: colors.neutral.white, borderRadius: '16px', border: `1px solid ${colors.neutral[200]}` }}>
           <p style={{ fontFamily: typography.family.body, color: colors.neutral[500], marginBottom: spacing.md }}>
-            Sin resultados para <strong>&ldquo;{search}&rdquo;</strong>
+            {c.noResults} <strong>&ldquo;{search}&rdquo;</strong>
           </p>
           <button
             onClick={() => setSearch('')}
             style={{ fontFamily: typography.family.body, fontSize: '0.875rem', color: colors.primary.idm, background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600 }}
           >
-            Limpiar búsqueda
+            {c.clear}
           </button>
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))', gap: spacing.xl }}>
           {filteredCerts.map((cert) => (
-            <CertificateCard key={cert.id} cert={cert} />
+            <CertificateCard key={cert.id} cert={cert} c={c} dateLocale={dateLocale} />
           ))}
         </div>
       )}
@@ -229,7 +243,8 @@ export function ClientCertificatesSection({ userId }: { userId: string }) {
   )
 }
 
-function CertificateCard({ cert }: { cert: Certificate }) {
+function CertificateCard({ cert, c, dateLocale }: { cert: Certificate; c: Copy; dateLocale: string }) {
+  const [copied, setCopied] = useState(false)
   const certColor = certColors[cert.certification_type] ?? colors.primary.idm
 
   const daysUntilExpiry = cert.expiry_date
@@ -240,7 +255,7 @@ function CertificateCard({ cert }: { cert: Certificate }) {
   const isExpired      = daysUntilExpiry !== null && daysUntilExpiry <= 0
 
   const statusColor = isExpired ? colors.semantic.danger : isExpiringSoon ? colors.semantic.warning : colors.semantic.success
-  const statusLabel = isExpired ? '❌ Expirado' : isExpiringSoon ? '⚠️ Próximo' : '✅ Activo'
+  const statusLabel = isExpired ? c.expired : isExpiringSoon ? c.soon : c.active
 
   return (
     <div
@@ -299,7 +314,7 @@ function CertificateCard({ cert }: { cert: Certificate }) {
         {/* Code */}
         <div style={{ marginBottom: spacing.lg }}>
           <p style={{ fontFamily: typography.family.title, fontSize: '0.75rem', fontWeight: 600, color: colors.neutral[500], textTransform: 'uppercase', letterSpacing: '0.3px', margin: `0 0 ${spacing.sm}` }}>
-            Código
+            {c.code}
           </p>
           <p style={{ fontFamily: 'monospace', fontSize: '1.1rem', fontWeight: 700, color: colors.neutral[800], margin: 0, letterSpacing: '1px' }}>
             {cert.certification_code}
@@ -310,7 +325,7 @@ function CertificateCard({ cert }: { cert: Certificate }) {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: spacing.lg, paddingBottom: spacing.lg, borderBottom: `1px solid ${colors.neutral[200]}`, marginBottom: spacing.lg }}>
           <div>
             <p style={{ fontFamily: typography.family.title, fontSize: '0.75rem', fontWeight: 600, color: colors.neutral[500], textTransform: 'uppercase', letterSpacing: '0.3px', margin: `0 0 ${spacing.sm}` }}>
-              Emitido a
+              {c.issuedTo}
             </p>
             <p style={{ fontFamily: typography.family.body, fontSize: '0.95rem', fontWeight: 500, color: colors.neutral[800], margin: 0 }}>
               {cert.full_name}
@@ -318,10 +333,10 @@ function CertificateCard({ cert }: { cert: Certificate }) {
           </div>
           <div>
             <p style={{ fontFamily: typography.family.title, fontSize: '0.75rem', fontWeight: 600, color: colors.neutral[500], textTransform: 'uppercase', letterSpacing: '0.3px', margin: `0 0 ${spacing.sm}` }}>
-              Emitido
+              {c.issued}
             </p>
             <p style={{ fontFamily: typography.family.body, fontSize: '0.95rem', fontWeight: 500, color: colors.neutral[800], margin: 0 }}>
-              {new Date(cert.issue_date).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}
+              {new Date(cert.issue_date).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' })}
             </p>
           </div>
         </div>
@@ -336,14 +351,14 @@ function CertificateCard({ cert }: { cert: Certificate }) {
             marginBottom: spacing.lg,
           }}>
             <p style={{ fontFamily: typography.family.title, fontSize: '0.75rem', fontWeight: 600, color: colors.neutral[500], textTransform: 'uppercase', letterSpacing: '0.3px', margin: `0 0 ${spacing.sm}` }}>
-              {isExpired ? 'Expiró el' : 'Válido hasta'}
+              {isExpired ? c.expiredOn : c.validUntil}
             </p>
             <p style={{ fontFamily: typography.family.title, fontSize: '1.1rem', fontWeight: 700, color: statusColor, margin: 0 }}>
-              {new Date(cert.expiry_date).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}
+              {new Date(cert.expiry_date).toLocaleDateString(dateLocale, { day: 'numeric', month: 'long', year: 'numeric' })}
             </p>
             {daysUntilExpiry !== null && daysUntilExpiry > 0 && (
               <p style={{ fontFamily: typography.family.body, fontSize: '0.85rem', color: colors.neutral[600], margin: `${spacing.sm} 0 0` }}>
-                {daysUntilExpiry} días restantes
+                {daysUntilExpiry} {c.daysLeft}
               </p>
             )}
           </div>
@@ -356,7 +371,7 @@ function CertificateCard({ cert }: { cert: Certificate }) {
         {cert.exam_score && (
           <div style={{ marginTop: spacing.lg }}>
             <p style={{ fontFamily: typography.family.title, fontSize: '0.75rem', fontWeight: 600, color: colors.neutral[500], textTransform: 'uppercase', letterSpacing: '0.3px', margin: `0 0 ${spacing.sm}` }}>
-              Puntuación
+              {c.score}
             </p>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: spacing.sm }}>
               <p style={{ fontFamily: typography.family.title, fontSize: '1.8rem', fontWeight: 700, color: certColor, margin: 0 }}>
@@ -398,14 +413,14 @@ function CertificateCard({ cert }: { cert: Certificate }) {
             e.currentTarget.style.color = certColor
           }}
         >
-          📱 Ver Certificado
+          {c.view}
         </Link>
 
         <button
           onClick={() => {
-            const url = `/verify-certificate/${cert.id}`
-            navigator.clipboard.writeText(`${process.env.NEXT_PUBLIC_APP_URL || 'https://aecomi.tech'}${url}`)
-            alert('Link copiado al portapapeles')
+            navigator.clipboard.writeText(certificateUrl(cert.certification_code))
+            setCopied(true)
+            setTimeout(() => setCopied(false), 2000)
           }}
           style={{
             padding: `${spacing.md} ${spacing.lg}`,
@@ -421,7 +436,7 @@ function CertificateCard({ cert }: { cert: Certificate }) {
           onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = colors.neutral[200] }}
           onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = colors.neutral[100] }}
         >
-          📋
+          {copied ? `✓ ${c.copied}` : '📋'}
         </button>
       </div>
     </div>

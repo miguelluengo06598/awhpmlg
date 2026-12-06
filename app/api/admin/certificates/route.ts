@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabaseClient'
 import { createServiceClient } from '@/lib/supabaseServer'
 import { createCertificate } from '@/lib/certificateService'
+import { certificateUrl } from '@/lib/siteUrl'
 
 async function requireAdmin(req: NextRequest) {
   const token = req.headers.get('authorization')?.replace('Bearer ', '')
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
       exam_score: exam_score ? Number(exam_score) : undefined,
       expiry_date: expiry_date || undefined,
       issued_by_admin_id: user!.id,
-    })
+    }, req.nextUrl.origin)
 
     return NextResponse.json({
       success: true,
@@ -80,7 +81,13 @@ export async function GET(req: NextRequest) {
       .limit(100)
 
     if (error) throw error
-    return NextResponse.json({ certificates: data ?? [] })
+    // El enlace/QR se deriva del código con el origen actual: corrige también
+    // certificados antiguos que guardaron una URL con otro dominio.
+    const certificates = (data ?? []).map((c) => ({
+      ...c,
+      qr_code: certificateUrl(c.certification_code, req.nextUrl.origin),
+    }))
+    return NextResponse.json({ certificates })
   } catch (error) {
     console.error('[/api/admin/certificates] GET:', error)
     return NextResponse.json({ error: 'Error obteniendo certificados.' }, { status: 500 })

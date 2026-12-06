@@ -11,6 +11,14 @@ import {
   Loader2,
 } from 'lucide-react'
 import { uploadApplicationDocument } from '@/lib/storageClient'
+import { useDashCopy } from '@/lib/useDashCopy'
+
+const COPY = {
+  es: { types: { cv: 'CV / Currículum', education: 'Título / Educación', experience: 'Experiencia', portfolio: 'Portfolio', other: 'Otro' } as Record<string, string>, tooBig: (mb: string) => `El archivo es muy grande. Máximo ${mb}MB`, upErr: 'Error al subir el archivo', uploading: (t: string) => `Subiendo ${t}...`, doc: 'documento', done: '¡Archivo subido correctamente!', drop: 'Suelta el archivo aquí', drag: (t: string) => `Arrastra o haz click para subir ${t}`, file: 'archivo', max: 'Máx' },
+  en: { types: { cv: 'CV / Résumé', education: 'Degree / Education', experience: 'Experience', portfolio: 'Portfolio', other: 'Other' } as Record<string, string>, tooBig: (mb: string) => `The file is too large. Maximum ${mb}MB`, upErr: 'Error uploading the file', uploading: (t: string) => `Uploading ${t}...`, doc: 'document', done: 'File uploaded successfully!', drop: 'Drop the file here', drag: (t: string) => `Drag or click to upload ${t}`, file: 'file', max: 'Max' },
+  pt: { types: { cv: 'CV / Currículo', education: 'Diploma / Formação', experience: 'Experiência', portfolio: 'Portfólio', other: 'Outro' } as Record<string, string>, tooBig: (mb: string) => `O arquivo é muito grande. Máximo ${mb}MB`, upErr: 'Erro ao enviar o arquivo', uploading: (t: string) => `Enviando ${t}...`, doc: 'documento', done: 'Arquivo enviado com sucesso!', drop: 'Solte o arquivo aqui', drag: (t: string) => `Arraste ou clique para enviar ${t}`, file: 'arquivo', max: 'Máx' },
+}
+
 
 interface FileUploadProps {
   applicationId: string
@@ -22,14 +30,6 @@ interface FileUploadProps {
   onError?: (error: string) => void
 }
 
-const TYPE_LABELS: Record<string, string> = {
-  cv: 'CV / Currículum',
-  education: 'Título / Educación',
-  experience: 'Experiencia',
-  portfolio: 'Portfolio',
-  other: 'Otro',
-}
-
 export default function FileUpload({
   applicationId,
   documentType,
@@ -39,6 +39,7 @@ export default function FileUpload({
   onSuccess,
   onError,
 }: FileUploadProps) {
+  const { c } = useDashCopy(COPY)
   const [isDragging, setIsDragging] = useState(false)
   const [loading, setLoading] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -52,7 +53,7 @@ export default function FileUpload({
       setSuccess(false)
 
       if (file.size > maxSize) {
-        const msg = `El archivo es muy grande. Máximo ${(maxSize / 1024 / 1024).toFixed(1)}MB`
+        const msg = c.tooBig((maxSize / 1024 / 1024).toFixed(1))
         setError(msg)
         onError?.(msg)
         return
@@ -86,12 +87,12 @@ export default function FileUpload({
         clearInterval(interval)
         setLoading(false)
         setProgress(0)
-        const msg = err.message || 'Error al subir el archivo'
+        const msg = err.message || c.upErr
         setError(msg)
         onError?.(msg)
       }
     },
-    [applicationId, documentType, maxSize, onSuccess, onError]
+    [applicationId, documentType, maxSize, onSuccess, onError, c]
   )
 
   const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -161,7 +162,7 @@ export default function FileUpload({
               >
                 <Loader2 className="w-8 h-8 text-pmi-blue animate-spin" />
                 <p className="text-sm font-medium text-gray-700">
-                  Subiendo {TYPE_LABELS[documentType] || 'documento'}...
+                  {c.uploading(c.types[documentType] || c.doc)}
                 </p>
                 <div className="w-48 h-2 bg-gray-100 rounded-full overflow-hidden">
                   <motion.div
@@ -182,7 +183,7 @@ export default function FileUpload({
               >
                 <CheckCircle2 className="w-10 h-10 text-green-500" />
                 <p className="text-sm font-medium text-green-700">
-                  ¡Archivo subido correctamente!
+                  {c.done}
                 </p>
               </motion.div>
             ) : (
@@ -202,12 +203,10 @@ export default function FileUpload({
                   <Upload className="w-6 h-6" />
                 </div>
                 <p className="text-sm font-medium text-gray-700">
-                  {isDragging
-                    ? 'Suelta el archivo aquí'
-                    : `Arrastra o haz click para subir ${TYPE_LABELS[documentType] || 'archivo'}`}
+                  {isDragging ? c.drop : c.drag(c.types[documentType] || c.file)}
                 </p>
                 <p className="text-xs text-gray-400">
-                  PDF, DOC, DOCX, JPG, PNG. Máx {(maxSize / 1024 / 1024).toFixed(0)}MB
+                  PDF, DOC, DOCX, JPG, PNG. {c.max} {(maxSize / 1024 / 1024).toFixed(0)}MB
                 </p>
               </motion.div>
             )}

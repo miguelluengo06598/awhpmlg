@@ -4,6 +4,14 @@ import { useState } from 'react'
 import { colors, spacing, typography } from '@/lib/design-system'
 import { supabase } from '@/lib/supabaseClient'
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout'
+import { useDashCopy } from '@/lib/useDashCopy'
+
+const COPY = {
+  es: { sessionExpired: 'Sesión expirada. Recarga la página.', startErr: 'Error iniciando renovación.', network: 'Error de red. Inténtalo de nuevo.', expired: 'Certificado expirado', expiresIn: (d: number) => `Vence en ${d} días`, validUntil: 'Válido hasta', renewal: 'Renovación · 2 años', processing: '⏳ Procesando...', renew: '🔄 Renovar ahora', secure: 'Pago seguro vía Stripe' },
+  en: { sessionExpired: 'Session expired. Please reload the page.', startErr: 'Error starting the renewal.', network: 'Network error. Please try again.', expired: 'Certificate expired', expiresIn: (d: number) => `Expires in ${d} days`, validUntil: 'Valid until', renewal: 'Renewal · 2 years', processing: '⏳ Processing...', renew: '🔄 Renew now', secure: 'Secure payment via Stripe' },
+  pt: { sessionExpired: 'Sessão expirada. Recarregue a página.', startErr: 'Erro ao iniciar a renovação.', network: 'Erro de rede. Tente novamente.', expired: 'Certificado expirado', expiresIn: (d: number) => `Vence em ${d} dias`, validUntil: 'Válido até', renewal: 'Renovação · 2 anos', processing: '⏳ Processando...', renew: '🔄 Renovar agora', secure: 'Pagamento seguro via Stripe' },
+}
+
 
 interface RenewableCert {
   id: string
@@ -15,6 +23,7 @@ interface RenewableCert {
 }
 
 export function CertificateRenewalSection({ certificate }: { certificate: RenewableCert }) {
+  const { c, dateLocale } = useDashCopy(COPY)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -42,7 +51,7 @@ export function CertificateRenewalSection({ certificate }: { certificate: Renewa
     setLoading(true)
     try {
       const { data: { session } } = await supabase.auth.getSession()
-      if (!session) { setError('Sesión expirada. Recarga la página.'); setLoading(false); return }
+      if (!session) { setError(c.sessionExpired); setLoading(false); return }
 
       const res = await fetchWithTimeout('/api/certificates/renew', {
         method: 'POST',
@@ -54,11 +63,11 @@ export function CertificateRenewalSection({ certificate }: { certificate: Renewa
       }, 15_000)
 
       const data = await res.json()
-      if (!res.ok) { setError(data.error ?? 'Error iniciando renovación.'); setLoading(false); return }
+      if (!res.ok) { setError(data.error ?? c.startErr); setLoading(false); return }
 
       window.location.href = data.url
     } catch {
-      setError('Error de red. Inténtalo de nuevo.')
+      setError(c.network)
       setLoading(false)
     }
   }
@@ -77,22 +86,22 @@ export function CertificateRenewalSection({ certificate }: { certificate: Renewa
           <div style={{ display: 'flex', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md }}>
             <span style={{ fontSize: '1.25rem' }}>{isExpired ? '❌' : '⚠️'}</span>
             <h4 style={{ fontFamily: typography.family.title, fontSize: '1rem', fontWeight: 700, color: accentColor, margin: 0 }}>
-              {isExpired ? 'Certificado expirado' : `Vence en ${daysLeft} días`}
+              {isExpired ? c.expired : c.expiresIn(daysLeft)}
             </h4>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: spacing.md }}>
             <div>
               <p style={{ fontFamily: typography.family.title, fontSize: '0.72rem', fontWeight: 600, color: colors.neutral[500], textTransform: 'uppercase', letterSpacing: '0.3px', margin: `0 0 ${spacing.xs}` }}>
-                Válido hasta
+                {c.validUntil}
               </p>
               <p style={{ fontFamily: typography.family.body, fontSize: '0.9rem', fontWeight: 600, color: colors.neutral[800], margin: 0 }}>
-                {new Date(certificate.expiry_date).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}
+                {new Date(certificate.expiry_date).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' })}
               </p>
             </div>
             <div>
               <p style={{ fontFamily: typography.family.title, fontSize: '0.72rem', fontWeight: 600, color: colors.neutral[500], textTransform: 'uppercase', letterSpacing: '0.3px', margin: `0 0 ${spacing.xs}` }}>
-                Renovación · 2 años
+                {c.renewal}
               </p>
               <p style={{ fontFamily: typography.family.title, fontSize: '1.25rem', fontWeight: 700, color: certColor, margin: 0 }}>
                 €{certificate.renewal_price.toFixed(2)}
@@ -137,10 +146,10 @@ export function CertificateRenewalSection({ certificate }: { certificate: Renewa
               e.currentTarget.style.boxShadow = 'none'
             }}
           >
-            {loading ? '⏳ Procesando...' : '🔄 Renovar ahora'}
+            {loading ? c.processing : c.renew}
           </button>
           <p style={{ fontFamily: typography.family.body, fontSize: '0.75rem', color: colors.neutral[500], margin: 0, textAlign: 'center' }}>
-            Pago seguro vía Stripe
+            {c.secure}
           </p>
         </div>
       </div>

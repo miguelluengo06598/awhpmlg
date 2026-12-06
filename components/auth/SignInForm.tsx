@@ -19,6 +19,7 @@ import Link from 'next/link'
 import { useTranslation } from '@/lib/useTranslation'
 import { supabase } from '@/lib/supabaseClient'
 import { setAuthHint } from '@/lib/authHint'
+import { useDashboardLocale } from '@/lib/useDashboardLocale'
 import AuthLayout from './AuthLayout'
 
 type AF = Record<string, string>
@@ -39,7 +40,8 @@ const mapAuthError = (msg: string, af: AF): string => {
 }
 
 export default function SignInForm() {
-  const { t, getLink } = useTranslation()
+  const { t, getLink, currentLang } = useTranslation()
+  const { setLocale } = useDashboardLocale()
   const a = t.auth
   const af = t.authForm
   const router = useRouter()
@@ -105,6 +107,8 @@ export default function SignInForm() {
 
         // Set a hint cookie so the proxy can redirect instantly on next visit
         setAuthHint()
+        // El panel no lleva prefijo de idioma: se conserva el idioma desde el que se inició sesión.
+        setLocale(currentLang)
 
         // Redirect to the originally-requested page (from proxy ?next=) or default dashboard
         const next = searchParams.get('next')

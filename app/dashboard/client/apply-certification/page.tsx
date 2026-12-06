@@ -7,8 +7,16 @@ import { useAuth } from '@/hooks/useAuth'
 import { useRouter } from 'next/navigation'
 import CertificationApplyForm from '@/components/CertificationApplyForm'
 import CertificationSelector from '@/components/CertificationSelector'
+import { useDashCopy } from '@/lib/useDashCopy'
+
+const COPY = {
+  es: { checking: 'Verificando sesión...', title: 'Solicitar Certificación', subtitle: 'Elige una certificación y completa el proceso de solicitud', back: 'Volver a Certificaciones' },
+  en: { checking: 'Checking session...', title: 'Apply for Certification', subtitle: 'Choose a certification and complete the application process', back: 'Back to Certifications' },
+  pt: { checking: 'Verificando sessão...', title: 'Solicitar Certificação', subtitle: 'Escolha uma certificação e conclua o processo de solicitação', back: 'Voltar às Certificações' },
+}
 
 export default function ApplyCertificationPage() {
+  const { c, locale } = useDashCopy(COPY)
   const [selectedCert, setSelectedCert] = useState<{
     type: string
     name: string
@@ -21,7 +29,7 @@ export default function ApplyCertificationPage() {
       <div className="min-h-[50vh] flex items-center justify-center">
         <div className="text-center">
           <div className="w-10 h-10 border-4 border-pmi-blue/20 border-t-pmi-blue rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-gray-500 text-sm">Verificando sesión...</p>
+          <p className="text-gray-500 text-sm">{c.checking}</p>
         </div>
       </div>
     )
@@ -51,17 +59,17 @@ export default function ApplyCertificationPage() {
         <div className="flex items-center gap-3 mb-2">
           <ClipboardList className="w-6 h-6 text-pmi-blue" />
           <h1 className="text-2xl sm:text-3xl font-bold text-pmi-dark">
-            Solicitar Certificación
+            {c.title}
           </h1>
         </div>
         <p className="text-gray-500">
-          Elige una certificación y completa el proceso de solicitud
+          {c.subtitle}
         </p>
       </motion.div>
 
       {!selectedCert ? (
         <CertificationSelector
-          locale="es"
+          locale={locale}
           onSelect={handleSelectCertification}
         />
       ) : (
@@ -75,13 +83,13 @@ export default function ApplyCertificationPage() {
             className="inline-flex items-center gap-2 mb-6 px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            Volver a Certificaciones
+            {c.back}
           </button>
 
           <CertificationApplyForm
             certificationType={selectedCert.type}
             certificationName={selectedCert.name}
-            locale="es"
+            locale={locale}
             onBack={handleBack}
           />
         </motion.div>

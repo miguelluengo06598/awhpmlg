@@ -6,6 +6,14 @@ import Link from 'next/link'
 import { CalendarDays, Loader2, AlertCircle, RefreshCw, Eye, X } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import { useAuth } from '@/hooks/useAuth'
+import { useDashCopy } from '@/lib/useDashCopy'
+
+const COPY = {
+  es: { filters: { '': 'Todos', upcoming: 'Próximos', past: 'Pasados' } as Record<string, string>, status: { exam_scheduled: 'Programado', exam_passed: 'Superado', certified: 'Certificado' } as Record<string, string>, unknown: 'Error desconocido', title: 'Exámenes', loading: 'Cargando...', count: (u: number, t: number) => `${u} próximos · ${t} total`, refresh: 'Actualizar', error: 'Error:', none: 'No hay exámenes programados', noResults: 'Sin exámenes para el filtro seleccionado', cols: ['Candidato', 'Certificación', 'Fecha y hora', 'Estado'], view: 'Ver solicitud' },
+  en: { filters: { '': 'All', upcoming: 'Upcoming', past: 'Past' } as Record<string, string>, status: { exam_scheduled: 'Scheduled', exam_passed: 'Passed', certified: 'Certified' } as Record<string, string>, unknown: 'Unknown error', title: 'Exams', loading: 'Loading...', count: (u: number, t: number) => `${u} upcoming · ${t} total`, refresh: 'Refresh', error: 'Error:', none: 'No exams scheduled', noResults: 'No exams for the selected filter', cols: ['Candidate', 'Certification', 'Date and time', 'Status'], view: 'View application' },
+  pt: { filters: { '': 'Todos', upcoming: 'Próximos', past: 'Passados' } as Record<string, string>, status: { exam_scheduled: 'Agendado', exam_passed: 'Aprovado', certified: 'Certificado' } as Record<string, string>, unknown: 'Erro desconhecido', title: 'Exames', loading: 'Carregando...', count: (u: number, t: number) => `${u} próximos · ${t} no total`, refresh: 'Atualizar', error: 'Erro:', none: 'Nenhum exame agendado', noResults: 'Sem exames para o filtro selecionado', cols: ['Candidato', 'Certificação', 'Data e hora', 'Status'], view: 'Ver solicitação' },
+}
+
 
 interface ExamRow {
   id: string
@@ -15,20 +23,17 @@ interface ExamRow {
   certifications_catalog: { display_name: string } | null
 }
 
-const STATUS_MAP: Record<string, { label: string; color: string }> = {
-  exam_scheduled: { label: 'Programado',      color: 'bg-violet-50 text-violet-700 border-violet-100' },
-  exam_passed:    { label: 'Superado',         color: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
-  certified:      { label: 'Certificado',      color: 'bg-teal-50 text-teal-700 border-teal-100' },
+const STATUS_COLORS: Record<string, string> = {
+  exam_scheduled: 'bg-violet-50 text-violet-700 border-violet-100',
+  exam_passed:    'bg-emerald-50 text-emerald-700 border-emerald-100',
+  certified:      'bg-teal-50 text-teal-700 border-teal-100',
 }
 
-const FILTER_OPTIONS = [
-  { value: '', label: 'Todos' },
-  { value: 'upcoming', label: 'Próximos' },
-  { value: 'past', label: 'Pasados' },
-]
+const FILTER_VALUES = ['', 'upcoming', 'past']
 
 export default function AdminExamsPage() {
   const router = useRouter()
+  const { c, dateLocale } = useDashCopy(COPY)
   const { user, loading: authLoading } = useAuth()
 
   const [allExams, setAllExams] = useState<ExamRow[]>([])
@@ -62,11 +67,11 @@ export default function AdminExamsPage() {
       if (dbError) throw new Error(dbError.message)
       setAllExams((data as unknown as ExamRow[]) || [])
     } catch (err: any) {
-      setError(err.message || 'Error desconocido')
+      setError(err.message || c.unknown)
     } finally {
       setLoading(false)
     }
-  }, [user])
+  }, [user, c.unknown])
 
   useEffect(() => {
     if (!authLoading && user?.role === 'admin') fetchExams()
@@ -88,10 +93,10 @@ export default function AdminExamsPage() {
   if (!user || user.role !== 'admin') return null
 
   const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })
+    new Date(iso).toLocaleDateString(dateLocale, { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })
 
   const formatTime = (iso: string) =>
-    new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+    new Date(iso).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })
 
   const userName = (e: ExamRow) =>
     e.users ? `${e.users.first_name || ''} ${e.users.last_name || ''}`.trim() || e.users.email : '—'
@@ -102,30 +107,30 @@ export default function AdminExamsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-pmi-dark">Exámenes</h1>
+          <h1 className="text-2xl font-bold text-pmi-dark">{c.title}</h1>
           <p className="text-sm text-gray-500 mt-1">
-            {loading ? 'Cargando...' : `${upcomingCount} próximos · ${allExams.length} total`}
+            {loading ? c.loading : c.count(upcomingCount, allExams.length)}
           </p>
         </div>
         <button onClick={fetchExams} disabled={loading} className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-50 self-start">
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Actualizar
+          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> {c.refresh}
         </button>
       </div>
 
       {error && (
         <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 border border-red-100 text-sm text-red-800">
           <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-          <div><strong>Error:</strong> {error}</div>
+          <div><strong>{c.error}</strong> {error}</div>
         </div>
       )}
 
       {/* Filter tabs */}
       <div className="flex gap-1 bg-gray-100 p-1 rounded-xl w-fit">
-        {FILTER_OPTIONS.map((opt) => (
-          <button key={opt.value} onClick={() => setFilter(opt.value)}
-            className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-colors ${filter === opt.value ? 'bg-white text-pmi-dark shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+        {FILTER_VALUES.map((value) => (
+          <button key={value} onClick={() => setFilter(value)}
+            className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-colors ${filter === value ? 'bg-white text-pmi-dark shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
           >
-            {opt.label}
+            {c.filters[value]}
           </button>
         ))}
       </div>
@@ -138,7 +143,7 @@ export default function AdminExamsPage() {
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <CalendarDays className="w-12 h-12 text-gray-200 mb-3" />
             <p className="text-gray-500 font-medium">
-              {allExams.length === 0 ? 'No hay exámenes programados' : 'Sin exámenes para el filtro seleccionado'}
+              {allExams.length === 0 ? c.none : c.noResults}
             </p>
           </div>
         ) : (
@@ -146,16 +151,17 @@ export default function AdminExamsPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-gray-50/80 border-b border-gray-100">
-                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">Candidato</th>
-                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5 hidden md:table-cell">Certificación</th>
-                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">Fecha y hora</th>
-                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">Estado</th>
+                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">{c.cols[0]}</th>
+                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5 hidden md:table-cell">{c.cols[1]}</th>
+                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">{c.cols[2]}</th>
+                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">{c.cols[3]}</th>
                   <th className="text-right font-semibold text-gray-600 px-5 py-3.5" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {filtered.map((ex) => {
-                  const s = STATUS_MAP[ex.status] ?? { label: ex.status, color: 'bg-gray-100 text-gray-700 border-gray-200' }
+                  const sColor = STATUS_COLORS[ex.status] ?? 'bg-gray-100 text-gray-700 border-gray-200'
+                  const sLabel = c.status[ex.status] ?? ex.status
                   const upcoming = isUpcoming(ex.exam_date)
                   return (
                     <tr key={ex.id} className="hover:bg-gray-50/60 transition-colors">
@@ -174,8 +180,8 @@ export default function AdminExamsPage() {
                         <div className="text-xs text-gray-400 ml-5">{formatTime(ex.exam_date)}</div>
                       </td>
                       <td className="px-5 py-4">
-                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border ${s.color}`}>
-                          {s.label}
+                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border ${sColor}`}>
+                          {sLabel}
                         </span>
                       </td>
                       <td className="px-5 py-4 text-right">
@@ -183,7 +189,7 @@ export default function AdminExamsPage() {
                           href={`/dashboard/admin/applications/${ex.id}`}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-pmi-blue bg-pmi-blue/5 hover:bg-pmi-blue/10 rounded-lg transition-colors"
                         >
-                          <Eye className="w-3.5 h-3.5" /> Ver solicitud
+                          <Eye className="w-3.5 h-3.5" /> {c.view}
                         </Link>
                       </td>
                     </tr>

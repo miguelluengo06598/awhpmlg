@@ -10,6 +10,14 @@ import {
 import { supabase } from '@/lib/supabaseClient'
 import { useAuth } from '@/hooks/useAuth'
 import { Badge, Button } from '@/components/ui'
+import { useDashCopy } from '@/lib/useDashCopy'
+
+const COPY = {
+  es: { statusOptions: { '': 'Todos los estados', pending: 'Pendiente', in_review: 'En revisión', approved: 'Aprobado', exam_scheduled: 'Examen programado', exam_passed: 'Examen superado', certified: 'Certificado', rejected: 'Rechazado' } as Record<string, string>, unknown: 'Error desconocido', title: 'Solicitudes', loading: 'Cargando...', count: (f: number, t: number) => `${f} de ${t} solicitudes`, refresh: 'Actualizar', error: 'Error:', search: 'Buscar por nombre o email...', none: 'No hay solicitudes todavía', noResults: 'Sin resultados para los filtros aplicados', clear: 'Limpiar filtros', cols: ['Solicitante', 'Email', 'Certificación', 'Estado', 'Exp.', 'Fecha'], years: 'años', view: 'Ver', page: (p: number, t: number, n: number) => `Página ${p} de ${t} · ${n} resultados` },
+  en: { statusOptions: { '': 'All statuses', pending: 'Pending', in_review: 'In review', approved: 'Approved', exam_scheduled: 'Exam scheduled', exam_passed: 'Exam passed', certified: 'Certified', rejected: 'Rejected' } as Record<string, string>, unknown: 'Unknown error', title: 'Applications', loading: 'Loading...', count: (f: number, t: number) => `${f} of ${t} applications`, refresh: 'Refresh', error: 'Error:', search: 'Search by name or email...', none: 'No applications yet', noResults: 'No results for the applied filters', clear: 'Clear filters', cols: ['Applicant', 'Email', 'Certification', 'Status', 'Exp.', 'Date'], years: 'years', view: 'View', page: (p: number, t: number, n: number) => `Page ${p} of ${t} · ${n} results` },
+  pt: { statusOptions: { '': 'Todos os status', pending: 'Pendente', in_review: 'Em análise', approved: 'Aprovado', exam_scheduled: 'Exame agendado', exam_passed: 'Exame aprovado', certified: 'Certificado', rejected: 'Rejeitado' } as Record<string, string>, unknown: 'Erro desconhecido', title: 'Solicitações', loading: 'Carregando...', count: (f: number, t: number) => `${f} de ${t} solicitações`, refresh: 'Atualizar', error: 'Erro:', search: 'Buscar por nome ou email...', none: 'Ainda não há solicitações', noResults: 'Sem resultados para os filtros aplicados', clear: 'Limpar filtros', cols: ['Solicitante', 'Email', 'Certificação', 'Status', 'Exp.', 'Data'], years: 'anos', view: 'Ver', page: (p: number, t: number, n: number) => `Página ${p} de ${t} · ${n} resultados` },
+}
+
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -24,26 +32,7 @@ interface Application {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const STATUS_MAP: Record<string, { label: string; color: string }> = {
-  pending:        { label: 'Pendiente',       color: 'bg-orange-50 text-orange-700 border-orange-200' },
-  in_review:      { label: 'En revisión',     color: 'bg-blue-50 text-blue-700 border-blue-100' },
-  approved:       { label: 'Aprobado',        color: 'bg-green-50 text-green-700 border-green-100' },
-  rejected:       { label: 'Rechazado',       color: 'bg-red-50 text-red-700 border-red-100' },
-  exam_scheduled: { label: 'Examen prog.',    color: 'bg-violet-50 text-violet-700 border-violet-100' },
-  exam_passed:    { label: 'Examen superado', color: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
-  certified:      { label: 'Certificado',     color: 'bg-teal-50 text-teal-700 border-teal-100' },
-}
-
-const STATUS_OPTIONS = [
-  { value: '', label: 'Todos los estados' },
-  { value: 'pending',        label: 'Pendiente' },
-  { value: 'in_review',      label: 'En revisión' },
-  { value: 'approved',       label: 'Aprobado' },
-  { value: 'exam_scheduled', label: 'Examen programado' },
-  { value: 'exam_passed',    label: 'Examen superado' },
-  { value: 'certified',      label: 'Certificado' },
-  { value: 'rejected',       label: 'Rechazado' },
-]
+const STATUS_ORDER = ['', 'pending', 'in_review', 'approved', 'exam_scheduled', 'exam_passed', 'certified', 'rejected']
 
 const PAGE_SIZE = 15
 
@@ -51,6 +40,7 @@ const PAGE_SIZE = 15
 
 export default function AdminApplicationsPage() {
   const router = useRouter()
+  const { c, dateLocale } = useDashCopy(COPY)
   const { user, loading: authLoading } = useAuth()
 
   const [allApplications, setAllApplications] = useState<Application[]>([])
@@ -93,13 +83,13 @@ export default function AdminApplicationsPage() {
       const rows = (data as unknown as Application[]) || []
       setAllApplications(rows)
     } catch (err: any) {
-      const msg = err.message || 'Error desconocido'
+      const msg = err.message || c.unknown
       console.error('AdminApplications:', msg)
       setError(msg)
     } finally {
       setLoading(false)
     }
-  }, [user])
+  }, [user, c.unknown])
 
   useEffect(() => {
     if (!authLoading && user?.role === 'admin') fetchApplications()
@@ -136,7 +126,7 @@ export default function AdminApplicationsPage() {
 
   // ── Helpers ─────────────────────────────────────────────────────────────────
   const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    new Date(iso).toLocaleDateString(dateLocale, { day: '2-digit', month: '2-digit', year: 'numeric' })
 
   const fullName = (app: Application) =>
     `${app.users?.first_name ?? ''} ${app.users?.last_name ?? ''}`.trim() || app.users?.email || '—'
@@ -147,11 +137,9 @@ export default function AdminApplicationsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-pmi-dark">Solicitudes</h1>
+          <h1 className="text-2xl font-bold text-pmi-dark">{c.title}</h1>
           <p className="text-sm text-gray-500 mt-1">
-            {loading
-              ? 'Cargando...'
-              : `${filtered.length} de ${allApplications.length} solicitudes`}
+            {loading ? c.loading : c.count(filtered.length, allApplications.length)}
           </p>
         </div>
         <button
@@ -160,7 +148,7 @@ export default function AdminApplicationsPage() {
           className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-50 self-start"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          Actualizar
+          {c.refresh}
         </button>
       </div>
 
@@ -168,7 +156,7 @@ export default function AdminApplicationsPage() {
       {error && (
         <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 border border-red-100 text-sm text-red-800">
           <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-          <div><strong>Error:</strong> {error}</div>
+          <div><strong>{c.error}</strong> {error}</div>
         </div>
       )}
 
@@ -181,7 +169,7 @@ export default function AdminApplicationsPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por nombre o email..."
+            placeholder={c.search}
             className="w-full pl-9 pr-9 py-2.5 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-pmi-blue/20 focus:border-pmi-blue"
           />
           {search && (
@@ -200,8 +188,8 @@ export default function AdminApplicationsPage() {
           onChange={(e) => setStatusFilter(e.target.value)}
           className="px-4 py-2.5 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-pmi-blue/20 focus:border-pmi-blue bg-white text-gray-700"
         >
-          {STATUS_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
+          {STATUS_ORDER.map((value) => (
+            <option key={value} value={value}>{c.statusOptions[value]}</option>
           ))}
         </select>
       </div>
@@ -217,15 +205,15 @@ export default function AdminApplicationsPage() {
             <FileText className="w-12 h-12 text-gray-200 mb-3" />
             <p className="text-gray-500 font-medium">
               {allApplications.length === 0
-                ? 'No hay solicitudes todavía'
-                : 'Sin resultados para los filtros aplicados'}
+                ? c.none
+                : c.noResults}
             </p>
             {(search || statusFilter) && (
               <button
                 onClick={() => { setSearch(''); setStatusFilter('') }}
                 className="mt-3 text-sm text-pmi-blue hover:underline"
               >
-                Limpiar filtros
+                {c.clear}
               </button>
             )}
           </div>
@@ -234,21 +222,17 @@ export default function AdminApplicationsPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-gray-50/80 border-b border-gray-100">
-                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">Solicitante</th>
-                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5 hidden md:table-cell">Email</th>
-                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">Certificación</th>
-                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">Estado</th>
-                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5 hidden lg:table-cell">Exp.</th>
-                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5 hidden sm:table-cell">Fecha</th>
+                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">{c.cols[0]}</th>
+                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5 hidden md:table-cell">{c.cols[1]}</th>
+                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">{c.cols[2]}</th>
+                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5">{c.cols[3]}</th>
+                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5 hidden lg:table-cell">{c.cols[4]}</th>
+                  <th className="text-left font-semibold text-gray-600 px-5 py-3.5 hidden sm:table-cell">{c.cols[5]}</th>
                   <th className="text-right font-semibold text-gray-600 px-5 py-3.5" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {paginated.map((app) => {
-                  const s = STATUS_MAP[app.status] ?? {
-                    label: app.status,
-                    color: 'bg-gray-100 text-gray-700 border-gray-200',
-                  }
                   return (
                     <tr key={app.id} className="hover:bg-gray-50/60 transition-colors">
                       {/* Name */}
@@ -276,7 +260,7 @@ export default function AdminApplicationsPage() {
 
                       {/* Experience */}
                       <td className="px-5 py-4 text-gray-600 hidden lg:table-cell">
-                        {app.years_of_experience != null ? `${app.years_of_experience} años` : '—'}
+                        {app.years_of_experience != null ? `${app.years_of_experience} ${c.years}` : '—'}
                       </td>
 
                       {/* Date */}
@@ -287,7 +271,7 @@ export default function AdminApplicationsPage() {
                       {/* Actions */}
                       <td className="px-5 py-4 text-right">
                         <Button variant="outline" size="sm" onClick={() => router.push(`/dashboard/admin/applications/${app.id}`)}>
-                          <Eye className="w-3.5 h-3.5" /> Ver
+                          <Eye className="w-3.5 h-3.5" /> {c.view}
                         </Button>
                       </td>
                     </tr>
@@ -303,7 +287,7 @@ export default function AdminApplicationsPage() {
       {!loading && totalPages > 1 && (
         <div className="flex items-center justify-between px-1">
           <p className="text-sm text-gray-500">
-            Página {page} de {totalPages} · {filtered.length} resultados
+            {c.page(page, totalPages, filtered.length)}
           </p>
           <div className="flex items-center gap-1">
             <button

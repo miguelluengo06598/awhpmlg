@@ -8,6 +8,14 @@ import {
 } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import { useAuth } from '@/hooks/useAuth'
+import { useDashCopy } from '@/lib/useDashCopy'
+
+const COPY = {
+  es: { filters: { '': 'Todos', unread: 'No leídos', read: 'Leídos', replied: 'Respondidos' } as Record<string, string>, unknown: 'Error desconocido', title: 'Mensajes de contacto', loading: 'Cargando...', count: (f: number, t: number) => `${f} de ${t} mensajes`, refresh: 'Actualizar', error: 'Error:', none: 'No hay mensajes todavía', noResults: 'Sin mensajes para el filtro seleccionado', replied: 'Respondido', noSubject: '(Sin asunto)', markRead: 'Marcar leído', reply: 'Responder por email', replySubject: 'Tu mensaje en AECOMI' },
+  en: { filters: { '': 'All', unread: 'Unread', read: 'Read', replied: 'Replied' } as Record<string, string>, unknown: 'Unknown error', title: 'Contact messages', loading: 'Loading...', count: (f: number, t: number) => `${f} of ${t} messages`, refresh: 'Refresh', error: 'Error:', none: 'No messages yet', noResults: 'No messages for the selected filter', replied: 'Replied', noSubject: '(No subject)', markRead: 'Mark as read', reply: 'Reply by email', replySubject: 'Your message to AECOMI' },
+  pt: { filters: { '': 'Todos', unread: 'Não lidos', read: 'Lidos', replied: 'Respondidos' } as Record<string, string>, unknown: 'Erro desconhecido', title: 'Mensagens de contato', loading: 'Carregando...', count: (f: number, t: number) => `${f} de ${t} mensagens`, refresh: 'Atualizar', error: 'Erro:', none: 'Ainda não há mensagens', noResults: 'Sem mensagens para o filtro selecionado', replied: 'Respondido', noSubject: '(Sem assunto)', markRead: 'Marcar como lida', reply: 'Responder por email', replySubject: 'Sua mensagem para a AECOMI' },
+}
+
 
 interface Message {
   id: string
@@ -20,15 +28,11 @@ interface Message {
   created_at: string
 }
 
-const FILTER_OPTIONS = [
-  { value: '', label: 'Todos' },
-  { value: 'unread', label: 'No leídos' },
-  { value: 'read', label: 'Leídos' },
-  { value: 'replied', label: 'Respondidos' },
-]
+const FILTER_VALUES = ['', 'unread', 'read', 'replied']
 
 export default function AdminMessagesPage() {
   const router = useRouter()
+  const { c, dateLocale } = useDashCopy(COPY)
   const { user, loading: authLoading } = useAuth()
 
   const [allMessages, setAllMessages] = useState<Message[]>([])
@@ -59,11 +63,11 @@ export default function AdminMessagesPage() {
       if (dbError) throw new Error(dbError.message)
       setAllMessages((data as Message[]) || [])
     } catch (err: any) {
-      setError(err.message || 'Error desconocido')
+      setError(err.message || c.unknown)
     } finally {
       setLoading(false)
     }
-  }, [user])
+  }, [user, c.unknown])
 
   useEffect(() => {
     if (!authLoading && user?.role === 'admin') fetchMessages()
@@ -99,14 +103,14 @@ export default function AdminMessagesPage() {
   if (!user || user.role !== 'admin') return null
 
   const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })
+    new Date(iso).toLocaleDateString(dateLocale, { day: '2-digit', month: 'short', year: 'numeric' })
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-pmi-dark flex items-center gap-3">
-            Mensajes de contacto
+            {c.title}
             {unreadCount > 0 && (
               <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-red-500 text-white text-xs font-bold">
                 {unreadCount}
@@ -114,35 +118,35 @@ export default function AdminMessagesPage() {
             )}
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            {loading ? 'Cargando...' : `${filtered.length} de ${allMessages.length} mensajes`}
+            {loading ? c.loading : c.count(filtered.length, allMessages.length)}
           </p>
         </div>
         <button onClick={fetchMessages} disabled={loading} className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-50 self-start">
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Actualizar
+          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> {c.refresh}
         </button>
       </div>
 
       {error && (
         <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 border border-red-100 text-sm text-red-800">
           <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-          <div><strong>Error:</strong> {error}</div>
+          <div><strong>{c.error}</strong> {error}</div>
         </div>
       )}
 
       {/* Filter tabs */}
       <div className="flex gap-1 bg-gray-100 p-1 rounded-xl w-fit">
-        {FILTER_OPTIONS.map((opt) => (
+        {FILTER_VALUES.map((value) => (
           <button
-            key={opt.value}
-            onClick={() => setFilter(opt.value)}
+            key={value}
+            onClick={() => setFilter(value)}
             className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-              filter === opt.value
+              filter === value
                 ? 'bg-white text-pmi-dark shadow-sm'
                 : 'text-gray-500 hover:text-gray-700'
             }`}
           >
-            {opt.label}
-            {opt.value === 'unread' && unreadCount > 0 && (
+            {c.filters[value]}
+            {value === 'unread' && unreadCount > 0 && (
               <span className="ml-1.5 inline-flex items-center justify-center w-4 h-4 rounded-full bg-red-500 text-white text-[10px] font-bold">
                 {unreadCount}
               </span>
@@ -158,7 +162,7 @@ export default function AdminMessagesPage() {
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <Mail className="w-12 h-12 text-gray-200 mb-3" />
-            <p className="text-gray-500 font-medium">{allMessages.length === 0 ? 'No hay mensajes todavía' : 'Sin mensajes para el filtro seleccionado'}</p>
+            <p className="text-gray-500 font-medium">{allMessages.length === 0 ? c.none : c.noResults}</p>
           </div>
         ) : (
           <ul className="divide-y divide-gray-50">
@@ -187,12 +191,12 @@ export default function AdminMessagesPage() {
                         <span className="text-xs text-gray-400">{msg.email}</span>
                         {msg.replied_at && (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-50 text-green-700 border border-green-100">
-                            Respondido
+                            {c.replied}
                           </span>
                         )}
                       </div>
                       <p className={`text-sm mt-0.5 ${!msg.is_read ? 'font-medium text-gray-800' : 'text-gray-600'}`}>
-                        {msg.subject || '(Sin asunto)'}
+                        {msg.subject || c.noSubject}
                       </p>
                       {!isExpanded && (
                         <p className="text-xs text-gray-400 mt-0.5 truncate">{msg.message}</p>
@@ -226,14 +230,14 @@ export default function AdminMessagesPage() {
                             {updating === msg.id
                               ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
                               : <CheckCheck className="w-3.5 h-3.5" />}
-                            Marcar leído
+                            {c.markRead}
                           </button>
                         )}
                         <a
-                          href={`mailto:${msg.email}?subject=Re: ${encodeURIComponent(msg.subject || 'Tu mensaje en AECOMI')}`}
+                          href={`mailto:${msg.email}?subject=Re: ${encodeURIComponent(msg.subject || c.replySubject)}`}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-pmi-dark hover:bg-pmi-blue rounded-lg transition-colors"
                         >
-                          <Mail className="w-3.5 h-3.5" /> Responder por email
+                          <Mail className="w-3.5 h-3.5" /> {c.reply}
                         </a>
                       </div>
                     </div>

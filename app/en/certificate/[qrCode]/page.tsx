@@ -8,6 +8,8 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { qrCode } = await params;
   return {
+    robots: { index: false, follow: false },
+    referrer: 'no-referrer',
     title: `Verify Certification — ${qrCode} | AECOMI`,
     description: 'Verify the authenticity of an AECOMI professional certification.',
   };

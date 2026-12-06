@@ -10,6 +10,13 @@ import { useAuth } from '@/hooks/useAuth'
 import { AnimatedCard, Card, Badge, Button } from '@/components/ui'
 import { colors, spacing, typography } from '@/lib/design-system'
 import { ClientCertificatesSection } from '@/components/sections/ClientCertificatesSection'
+import { useDashCopy } from '@/lib/useDashCopy'
+
+const COPY = {
+  es: { quick: ['Nueva solicitud', 'Mis documentos', 'Mis pagos', 'Configuración'], title: 'Mi Dashboard', welcome: 'Bienvenido,', stats: ['Mis solicitudes', 'Certificaciones activas', 'Documentos subidos'], myApps: 'Mis solicitudes', viewAll: 'Ver todas', none: 'No has creado ninguna solicitud aún', apply: 'Solicitar certificación', cols: ['Certificación', 'Estado', 'Fecha', ''], view: 'Ver', unknown: 'Error desconocido' },
+  en: { quick: ['New application', 'My documents', 'My payments', 'Settings'], title: 'My Dashboard', welcome: 'Welcome,', stats: ['My applications', 'Active certifications', 'Uploaded documents'], myApps: 'My applications', viewAll: 'View all', none: "You haven't created any application yet", apply: 'Apply for certification', cols: ['Certification', 'Status', 'Date', ''], view: 'View', unknown: 'Unknown error' },
+  pt: { quick: ['Nova solicitação', 'Meus documentos', 'Meus pagamentos', 'Configurações'], title: 'Meu Painel', welcome: 'Bem-vindo,', stats: ['Minhas solicitações', 'Certificações ativas', 'Documentos enviados'], myApps: 'Minhas solicitações', viewAll: 'Ver todas', none: 'Você ainda não criou nenhuma solicitação', apply: 'Solicitar certificação', cols: ['Certificação', 'Status', 'Data', ''], view: 'Ver', unknown: 'Erro desconhecido' },
+}
 
 interface Stats {
   totalApplications: number
@@ -24,15 +31,16 @@ interface MyApp {
   certifications_catalog: { display_name: string } | null
 }
 
-const QUICK_ACTIONS = [
-  { label: 'Nueva solicitud',    href: '/dashboard/client/apply-certification' },
-  { label: 'Mis documentos',     href: '/dashboard/client/documents' },
-  { label: 'Mis pagos',          href: '/dashboard/client/payments' },
-  { label: 'Configuración',      href: '/dashboard/client/settings' },
+const QUICK_HREFS = [
+  '/dashboard/client/apply-certification',
+  '/dashboard/client/documents',
+  '/dashboard/client/payments',
+  '/dashboard/client/settings',
 ]
 
 export default function ClientDashboardPage() {
   const router = useRouter()
+  const { c, dateLocale } = useDashCopy(COPY)
   const { user, loading: authLoading } = useAuth()
 
   const [stats, setStats] = useState<Stats>({ totalApplications: 0, certifiedApplications: 0, totalDocuments: 0 })
@@ -78,11 +86,11 @@ export default function ClientDashboardPage() {
       })
       setRecentApps((appsRes.data as unknown as MyApp[]) || [])
     } catch (err: any) {
-      setDataError(err.message || 'Error desconocido')
+      setDataError(err.message || c.unknown)
     } finally {
       setDataLoading(false)
     }
-  }, [user])
+  }, [user, c.unknown])
 
   useEffect(() => {
     if (!authLoading && user && user.role !== 'admin') loadData()
@@ -91,12 +99,12 @@ export default function ClientDashboardPage() {
   if (authLoading) return <div className="min-h-[40vh] flex items-center justify-center"><Loader2 className="w-8 h-8 text-pmi-blue animate-spin" /></div>
   if (!user || user.role === 'admin') return null
 
-  const formatDate = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })
+  const formatDate = (iso: string) => new Date(iso).toLocaleDateString(dateLocale, { day: '2-digit', month: 'short', year: 'numeric' })
 
   const statCards = [
-    { label: 'Mis solicitudes',         value: stats.totalApplications,     variant: 'info'    as const },
-    { label: 'Certificaciones activas', value: stats.certifiedApplications,  variant: 'success' as const },
-    { label: 'Documentos subidos',      value: stats.totalDocuments,         variant: 'default' as const },
+    { label: c.stats[0],         value: stats.totalApplications,     variant: 'info'    as const },
+    { label: c.stats[1], value: stats.certifiedApplications,  variant: 'success' as const },
+    { label: c.stats[2],      value: stats.totalDocuments,         variant: 'default' as const },
   ]
 
   return (
@@ -105,10 +113,10 @@ export default function ClientDashboardPage() {
       {/* Header */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} style={{ marginBottom: spacing.xl }}>
         <h1 style={{ fontFamily: typography.family.title, fontSize: '2rem', fontWeight: 700, color: colors.neutral[800], margin: `0 0 ${spacing.xs}` }}>
-          Mi Dashboard
+          {c.title}
         </h1>
         <p style={{ color: colors.neutral[500], fontSize: '0.9rem' }}>
-          Bienvenido, <strong>{user.email}</strong>
+          {c.welcome} <strong>{user.email}</strong>
         </p>
       </motion.div>
 
@@ -142,9 +150,9 @@ export default function ClientDashboardPage() {
 
       {/* Quick actions */}
       <div style={{ display: 'flex', gap: spacing.md, flexWrap: 'wrap', marginBottom: spacing.xl }}>
-        {QUICK_ACTIONS.map((a) => (
-          <Button key={a.href} variant={a.href.includes('apply') ? 'primary' : 'outline'} size="md" onClick={() => router.push(a.href)}>
-            {a.label}
+        {QUICK_HREFS.map((href, i) => (
+          <Button key={href} variant={href.includes('apply') ? 'primary' : 'outline'} size="md" onClick={() => router.push(href)}>
+            {c.quick[i]}
           </Button>
         ))}
       </div>
@@ -153,10 +161,10 @@ export default function ClientDashboardPage() {
       <Card variant="default" padding="lg">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.lg }}>
           <h2 style={{ fontFamily: typography.family.title, fontSize: '1.25rem', fontWeight: 700, color: colors.neutral[800], margin: 0 }}>
-            Mis solicitudes
+            {c.myApps}
           </h2>
           <Link href="/dashboard/client/applications" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: colors.primary.idm, fontSize: '0.875rem', fontWeight: 600, textDecoration: 'none' }}>
-            Ver todas <ArrowRight style={{ width: 14, height: 14 }} />
+            {c.viewAll} <ArrowRight style={{ width: 14, height: 14 }} />
           </Link>
         </div>
 
@@ -166,9 +174,9 @@ export default function ClientDashboardPage() {
           </div>
         ) : recentApps.length === 0 ? (
           <div style={{ textAlign: 'center', padding: `${spacing.xl} 0` }}>
-            <p style={{ color: colors.neutral[500], marginBottom: spacing.md }}>No has creado ninguna solicitud aún</p>
+            <p style={{ color: colors.neutral[500], marginBottom: spacing.md }}>{c.none}</p>
             <Button variant="primary" onClick={() => router.push('/dashboard/client/apply-certification')}>
-              Solicitar certificación
+              {c.apply}
             </Button>
           </div>
         ) : (
@@ -176,7 +184,7 @@ export default function ClientDashboardPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ borderBottom: `2px solid ${colors.neutral[200]}` }}>
-                  {['Certificación', 'Estado', 'Fecha', ''].map((h, i) => (
+                  {c.cols.map((h, i) => (
                     <th key={i} style={{ padding: `${spacing.sm} ${spacing.md}`, textAlign: 'left', fontWeight: 700, fontSize: '0.85rem', color: colors.neutral[600] }}>{h}</th>
                   ))}
                 </tr>
@@ -199,7 +207,7 @@ export default function ClientDashboardPage() {
                     </td>
                     <td style={{ padding: `${spacing.sm} ${spacing.md}`, textAlign: 'right' }}>
                       <Button variant="outline" size="sm" onClick={() => router.push(`/dashboard/client/applications/${app.id}`)}>
-                        Ver
+                        {c.view}
                       </Button>
                     </td>
                   </tr>
